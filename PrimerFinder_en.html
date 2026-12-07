@@ -12,6 +12,7 @@
 *{box-sizing:border-box}body{margin:0;background:#f0f5f4;color:#162e34;font:16px/1.55 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:36px 20px 64px}header{border-radius:22px;background:#103938;color:#fff;padding:30px}h1{margin:0;font-size:clamp(28px,6vw,45px);letter-spacing:-.04em}header p{margin:.4em 0 0;color:#d4ebe6}.tag{font-size:12px;letter-spacing:.16em;color:#a9e4d4}section{margin-top:16px;background:white;border:1px solid #d9e6e3;border-radius:16px;padding:22px}h2{font-size:19px;margin:0 0 9px}p{margin:.55em 0}.hint{color:#4b6368;font-size:14px}.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}button{border:1px solid #b4cdca;border-radius:9px;background:#fff;color:#173f3d;padding:9px 14px;cursor:pointer;font:inherit}button.primary{background:#146651;color:white;border-color:#146651}button:disabled{opacity:.45;cursor:default}button:focus-visible,textarea:focus-visible{outline:3px solid #469e89;outline-offset:2px}textarea{width:100%;resize:vertical;border:1px solid #b4cdca;border-radius:9px;padding:12px;font:15px/1.5 ui-monospace,monospace;color:inherit}.status{font-size:14px;overflow-wrap:anywhere}.error{color:#a12e25}.table{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e2ebe8;vertical-align:top}th{white-space:nowrap;background:#f0f7f4}code{overflow-wrap:anywhere}mark{background:#cbf0d8;color:#154c35;font-weight:700}summary{cursor:pointer} [hidden]{display:none!important}
 .settings{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}.settings select,.settings input{font:inherit;color:inherit;background:white;border:1px solid #b4cdca;border-radius:7px;padding:5px 8px}.settings input{width:6em}.mismatch{background:#ffdfba;color:#852e12;text-decoration:underline}
 .brand{display:flex;align-items:center;gap:16px}.brand-icon{display:block;width:64px;height:64px;flex:0 0 64px;border-radius:14px}@media(max-width:480px){.brand{gap:12px}.brand-icon{width:48px;height:48px;flex-basis:48px}}
+.tabs{display:flex;gap:8px;margin:16px 0}.tabs [aria-selected="true"]{background:#146651;color:white}.readBar{width:180px;height:22px;background:#e5eeeb;border-radius:4px;overflow:hidden}.readBar span{display:block;height:100%;background:#19836b;color:white;text-align:center;min-width:2px}.settings input{width:8em}
 </style>
 </head>
 <body><main>
@@ -27,6 +28,11 @@
 <section>
 <h2><label for="query">2. DNA sequence to search</label></h2>
 <textarea id="query" rows="7" placeholder="Paste a DNA sequence or a single FASTA record" spellcheck="false" autocomplete="off"></textarea>
+<div class="tabs" role="tablist" aria-label="Mode">
+<button id="searchTab" role="tab" aria-selected="true" aria-controls="searchControls">Primer search</button>
+<button id="planTab" role="tab" aria-selected="false" aria-controls="planControls" tabindex="-1">Sequencing plan</button>
+</div>
+<div id="searchControls" role="tabpanel" aria-labelledby="searchTab">
 <div class="settings">
 <label for="mode">Search mode</label>
 <select id="mode"><option value="exact">Exact match</option><option value="approximate">Allow mismatches</option></select>
@@ -35,12 +41,45 @@
 <p class="hint">Whitespace is ignored. Full-length primers are compared in both orientations. Allow mismatches finds matches with up to the specified number of substitutions (no insertions or deletions). Ambiguous bases are compared literally.</p>
 <div class="controls"><button id="search" class="primary" disabled>Search</button><button id="clear">Clear</button></div>
 <p id="queryStatus" class="status" role="status"></p>
+</div>
+<div id="planControls" role="tabpanel" aria-labelledby="planTab" hidden>
+<h3>3. Select the region to sequence</h3>
+<p class="hint">Use the complete sequence above as the template. Enter 1-based inclusive coordinates. Leave the end blank to use the sequence end.</p>
+<div class="settings">
+<label>Start <input id="regionStart" type="number" min="1" step="1" value="1"></label>
+<label>End <input id="regionEnd" type="number" min="1" step="1" placeholder="End"></label>
+<button id="showSequence">Show sequence to select a region</button>
+</div>
+<div id="sequenceSelection" hidden>
+<label for="sequencePreview">Select a sequence segment <span id="sequenceLength"></span></label>
+<textarea id="sequencePreview" rows="5" readonly spellcheck="false"></textarea>
+<button id="useSelection">Use selected region</button>
+</div>
+<div class="settings">
+<label>Read length <input id="readLength" type="number" min="1" step="1" value="800"> bp</label>
+<label>Minimum overlap <input id="readOverlap" type="number" min="0" step="1" value="100"> bp</label>
+<label>Exclude first <input id="readSkip" type="number" min="0" step="1" value="0"> bp</label>
+<label>Direction <select id="readDirection"><option value="both">Both</option><option value="+">Forward (+)</option><option value="−">Reverse (−)</option></select></label>
+</div>
+<p class="hint">Candidates are ACGT primers from your list with exactly one perfect binding site across the full template. Reads extend from immediately after the primer 3′ end to the specified read length, minus any excluded initial bases. The template is treated as linear.</p>
+<p class="hint">Minimizes reaction count while covering the target at least once and overlapping adjacent reads by at least the specified number of bases. The 800 bp length is a planning assumption. Adjust Exclude first for low-quality initial bases. <a href="https://eurofinsgenomics.com/en/resources/other-resources/faqs.aspx" target="_blank" rel="noopener noreferrer">Read length and quality reference</a></p>
+<button id="plan" class="primary" disabled>Find a minimum-reaction plan</button>
+<p id="planStatus" class="status error" role="status"></p>
+</div>
+
 </section>
 <section id="output" hidden>
 <h2 id="count"></h2>
-<p class="hint">Coordinates are 1-based and include both endpoints. Flanking sequences follow the orientation of the input sequence. Mismatched bases are underlined.</p>
+<p class="hint">Results are sorted by binding start position. Coordinates are 1-based and include both endpoints. Flanking sequences follow the orientation of the input sequence. Mismatched bases are underlined.</p>
 <div class="table"><table><thead><tr><th>ID</th><th>Primer 5′→3′</th><th>Strand</th><th>Position (bp)</th><th>Mismatches (bp)</th><th>Sequence context</th></tr></thead><tbody id="rows"></tbody></table></div>
-</section></main>
+</section>
+<section id="planOutput" hidden>
+<h2>Sequencing plan</h2>
+<p id="planSummary" role="status"></p><p id="planDetails" class="hint"></p>
+<p class="hint">Listed in left-to-right coverage order. Read intervals use input sequence coordinates; arrows show sequencing direction. If incomplete, the table shows a partial plan.</p>
+<div class="table"><table><thead><tr><th>#</th><th>ID</th><th>Primer 5′→3′</th><th>Strand</th><th>Binding site</th><th>Read interval</th><th>Overlap with previous (bp)</th><th>GC (%)</th><th>Target coverage</th></tr></thead><tbody id="planRows"></tbody></table></div>
+</section>
+</main>
 <script>
 "use strict";
 
@@ -211,9 +250,7 @@ function findMatches(query, primers, maxMismatches, limit = 5000) {
     for (const [strand, target] of directions) {
       const record = (start, mismatches) => {
         total++;
-        if (matches.length < limit) {
-          matches.push({...entry, strand, target, start, end: start + target.length, mismatches});
-        }
+        retainMatch(matches, {...entry, strand, target, start, end: start + target.length, mismatches}, limit);
       };
       if (maxMismatches === 0) {
         for (let start = query.indexOf(target); start !== -1; start = query.indexOf(target, start + 1)) {
@@ -230,6 +267,7 @@ function findMatches(query, primers, maxMismatches, limit = 5000) {
       }
     }
   }
+  matches.sort(compareMatches);
   return {matches, total};
 }
 
@@ -263,18 +301,19 @@ function render(query, maxMismatches) {
   }
   $("rows").replaceChildren(rows);
   $("count").textContent = total.toLocaleString() + " matches" + (total > matches.length ? " (showing the first 5,000)" : "");
-  $("output").hidden = false;
+  $("output").hidden = activeTab !== "search";
 }
 
 async function refresh(manualFile = null) {
   if (busy || (!directory && !manualFile)) return;
   busy = true;
-  $("folder").disabled = $("manual").disabled = $("reload").disabled = $("search").disabled = true;
+  $("folder").disabled = $("manual").disabled = $("reload").disabled = $("search").disabled = $("plan").disabled = true;
   try {
     const file = manualFile ?? await (await directory.getFileHandle(localName)).getFile();
     const key = file.name + "|" + file.lastModified + "|" + file.size;
     if (!database || manualFile || key !== fingerprint) {
       database = await readPrimers(file);
+      clearPlan();
       fingerprint = key;
     }
     const count = database.primers.length.toLocaleString();
@@ -287,6 +326,7 @@ async function refresh(manualFile = null) {
     }
   } catch (error) {
     database = null;
+    clearPlan();
     fingerprint = "";
     $("output").hidden = true;
     $("rows").replaceChildren();
@@ -296,7 +336,7 @@ async function refresh(manualFile = null) {
     busy = false;
     $("folder").disabled = !window.showDirectoryPicker;
     $("manual").disabled = $("reload").disabled = false;
-    $("search").disabled = !database;
+    $("search").disabled = $("plan").disabled = !database;
   }
 }
 
@@ -353,6 +393,8 @@ $("search").onclick = async () => {
   }
 };
 $("query").oninput = () => {
+  clearPlan();
+  $("sequenceSelection").hidden = true;
   lastQuery = null;
   $("output").hidden = true;
   $("rows").replaceChildren();
@@ -372,6 +414,231 @@ if (!window.showDirectoryPicker) {
   $("folder").disabled = true;
   setSource("Folder auto-refresh is unavailable in this environment. Select the Excel file directly.");
 }
+const english = document.documentElement.lang === "en";
+const phrase = (ja, en) => english ? en : ja;
+let activeTab = "search";
+let lastPlan = null;
+
+// Keep the earliest results even when the display limit is reached.
+function compareMatches(a, b) {
+  return a.start - b.start || a.end - b.end || a.mismatches - b.mismatches ||
+    a.id.localeCompare(b.id) || a.strand.localeCompare(b.strand);
+}
+
+function retainMatch(heap, hit, limit) {
+  if (heap.length < limit) {
+    heap.push(hit);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = Math.floor((i - 1) / 2);
+      if (compareMatches(heap[parent], heap[i]) >= 0) break;
+      [heap[parent], heap[i]] = [heap[i], heap[parent]];
+      i = parent;
+    }
+    return;
+  }
+  if (!limit || compareMatches(hit, heap[0]) >= 0) return;
+  heap[0] = hit;
+  let i = 0;
+  for (;;) {
+    let child = i * 2 + 1;
+    if (child >= heap.length) break;
+    if (child + 1 < heap.length && compareMatches(heap[child + 1], heap[child]) > 0) child++;
+    if (compareMatches(heap[i], heap[child]) >= 0) break;
+    [heap[i], heap[child]] = [heap[child], heap[i]];
+    i = child;
+  }
+}
+
+function sequencingCandidates(query, primers, readLength, skip, direction) {
+  const candidates = [];
+  const seen = new Set();
+  let ambiguous = 0;
+  let repeated = 0;
+  for (const entry of primers) {
+    if (seen.has(entry.primer)) continue;
+    seen.add(entry.primer);
+    if (!/^[ACGT]+$/.test(entry.primer)) {
+      ambiguous++;
+      continue;
+    }
+    // A second match on either orientation makes the reaction ambiguous.
+    const sites = [];
+    for (const [strand, target] of [["+", entry.primer], ["−", entry.rc]]) {
+      for (let start = query.indexOf(target); start !== -1 && sites.length < 2;
+        start = query.indexOf(target, start + 1)) {
+        sites.push({start, end: start + target.length, strand});
+      }
+    }
+    if (sites.length !== 1) {
+      if (sites.length > 1) repeated++;
+      continue;
+    }
+    const site = sites[0];
+    if (direction !== "both" && direction !== site.strand) continue;
+    const left = site.strand === "+" ? site.end + skip : site.start - readLength;
+    const right = site.strand === "+" ? site.end + readLength : site.start - skip;
+    const readStart = Math.max(0, left);
+    const readEnd = Math.min(query.length, right);
+    if (readEnd > readStart) candidates.push({...entry, ...site, readStart, readEnd});
+  }
+  return {candidates, ambiguous, repeated};
+}
+
+// Farthest-reaching interval at each step dominates all shorter alternatives.
+// The next read must overlap the assembled chain by at least overlap bases.
+function minimumReadPlan(candidates, start, end, overlap) {
+  const ordered = [...candidates].sort((a, b) => a.readStart - b.readStart ||
+    b.readEnd - a.readEnd || a.id.localeCompare(b.id));
+  const selected = [];
+  let frontier = start;
+  let index = 0;
+  while (frontier < end) {
+    const latestStart = selected.length ? frontier - overlap : start;
+    let best = null;
+    while (index < ordered.length && ordered[index].readStart <= latestStart) {
+      const candidate = ordered[index++];
+      if (candidate.readEnd > frontier && (!best || candidate.readEnd > best.readEnd)) best = candidate;
+    }
+    if (!best) return {selected, complete: false, frontier};
+    selected.push(best);
+    frontier = best.readEnd;
+  }
+  return {selected, complete: true, frontier};
+}
+
+function clearPlan() {
+  lastPlan = null;
+  $("planOutput").hidden = true;
+  $("planRows").replaceChildren();
+  $("planSummary").textContent = "";
+  $("planStatus").textContent = "";
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  for (const name of ["search", "plan"]) {
+    $(name + "Tab").setAttribute("aria-selected", String(name === tab));
+    $(name + "Tab").tabIndex = name === tab ? 0 : -1;
+    $(name + "Controls").hidden = name !== tab;
+  }
+  $("output").hidden = tab !== "search" || !lastQuery;
+  $("planOutput").hidden = tab !== "plan" || !lastPlan;
+}
+
+function integerSetting(id, min) {
+  const value = $(id).valueAsNumber;
+  if (!Number.isSafeInteger(value) || value < min) {
+    throw new Error(phrase("座標と設定値は指定範囲内の整数で入力してください。", "Enter integer coordinates and settings within the allowed ranges."));
+  }
+  return value;
+}
+
+function planSettings(query) {
+  const start = integerSetting("regionStart", 1) - 1;
+  const end = $("regionEnd").value === "" ? query.length : integerSetting("regionEnd", 1);
+  const readLength = integerSetting("readLength", 1);
+  const overlap = integerSetting("readOverlap", 0);
+  const skip = integerSetting("readSkip", 0);
+  if (start >= end || end > query.length || skip >= readLength || overlap >= readLength - skip) {
+    throw new Error(phrase("範囲は1〜配列長で指定し、開始≦終了にしてください。除外bpは読長未満、重複bpは有効読長未満にしてください。", "Use a region within the sequence with start ≤ end. Excluded bases must be less than read length, and overlap less than usable read length."));
+  }
+  return {start, end, readLength, overlap, skip, direction: $("readDirection").value};
+}
+
+function renderPlan(query, settings) {
+  const {candidates, repeated, ambiguous} = sequencingCandidates(query, database.primers,
+    settings.readLength, settings.skip, settings.direction);
+  const plan = minimumReadPlan(candidates, settings.start, settings.end, settings.overlap);
+  const region = (settings.start + 1) + "–" + settings.end + " bp";
+  $("planSummary").textContent = plan.complete
+    ? phrase("最小 ", "Minimum ") + plan.selected.length + phrase(" 本で範囲 ", " reactions cover ") + region
+    : phrase("指定条件で全域を網羅する組み合わせがありません。", "No combination covers the entire region under these settings.");
+  $("planDetails").textContent = phrase("候補 ", "Candidates ") + candidates.length +
+    phrase(" 件 ／ 複数結合候補を除外 ", " / Multiple-site primers excluded ") + repeated +
+    phrase(" 件 ／ 曖昧塩基を含む配列を除外 ", " / Ambiguous sequences excluded ") + ambiguous +
+    (plan.complete ? "" : phrase("。連結できなかった範囲 ", ". Unconnected remainder ") +
+      (plan.frontier + 1) + "–" + settings.end + " bp");
+  $("planSummary").classList.toggle("error", !plan.complete);
+  const fragment = document.createDocumentFragment();
+  let previousEnd = null;
+  for (const [i, hit] of plan.selected.entries()) {
+    const row = document.createElement("tr");
+    const overlap = previousEnd === null ? "—" : previousEnd - hit.readStart;
+    const gc = (100 * Array.from(hit.primer).filter(base => base === "G" || base === "C").length / hit.primer.length).toFixed(1);
+    for (const value of [i + 1, hit.id, hit.primer, hit.strand, (hit.start + 1) + "–" + hit.end,
+      (hit.readStart + 1) + "–" + hit.readEnd, overlap, gc]) {
+      const cell = row.insertCell();
+      cell.textContent = value;
+    }
+    const bar = document.createElement("div");
+    bar.className = "readBar";
+    const left = 100 * (Math.max(settings.start, hit.readStart) - settings.start) / (settings.end - settings.start);
+    const width = 100 * (Math.min(settings.end, hit.readEnd) - Math.max(settings.start, hit.readStart)) / (settings.end - settings.start);
+    const fill = document.createElement("span");
+    fill.style.marginLeft = left + "%";
+    fill.style.width = width + "%";
+    fill.textContent = hit.strand === "+" ? "→" : "←";
+    bar.append(fill);
+    row.insertCell().append(bar);
+    fragment.append(row);
+    previousEnd = hit.readEnd;
+  }
+  $("planRows").replaceChildren(fragment);
+  $("planOutput").hidden = activeTab !== "plan";
+  lastPlan = {query, settings, database};
+}
+
+$("searchTab").onclick = () => setTab("search");
+$("planTab").onclick = () => setTab("plan");
+for (const name of ["search", "plan"]) {
+  $(name + "Tab").onkeydown = event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === "Home" ? "search" : event.key === "End" ? "plan" : name === "search" ? "plan" : "search";
+    setTab(next);
+    $(next + "Tab").focus();
+  };
+}
+for (const id of ["regionStart", "regionEnd", "readLength", "readOverlap", "readSkip", "readDirection"]) {
+  $(id).oninput = clearPlan;
+}
+$("showSequence").onclick = () => {
+  try {
+    const query = readQuery($("query").value);
+    $("sequencePreview").value = query;
+    $("sequenceSelection").hidden = false;
+    $("sequenceLength").textContent = query.length.toLocaleString() + " bp";
+    $("planStatus").textContent = "";
+  } catch (error) {
+    $("planStatus").textContent = error.message;
+  }
+};
+$("useSelection").onclick = () => {
+  const preview = $("sequencePreview");
+  if (preview.selectionStart === preview.selectionEnd) {
+    $("planStatus").textContent = phrase("配列中の読みたい部分をドラッグ選択してください。", "Select the desired part of the sequence first.");
+    return;
+  }
+  $("regionStart").value = preview.selectionStart + 1;
+  $("regionEnd").value = preview.selectionEnd;
+  clearPlan();
+};
+$("plan").onclick = async () => {
+  if (busy) return;
+  clearPlan();
+  try {
+    const input = $("query").value;
+    const query = readQuery(input);
+    const settings = planSettings(query);
+    if (directory) await refresh();
+    if (!database || $("query").value !== input || JSON.stringify(planSettings(query)) !== JSON.stringify(settings)) return;
+    renderPlan(query, settings);
+  } catch (error) {
+    $("planStatus").textContent = error.message;
+  }
+};
+
 setInterval(() => void refresh(), 5000);
 window.addEventListener("focus", () => void refresh());
 </script>
