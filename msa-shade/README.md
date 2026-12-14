@@ -11,6 +11,7 @@ A browser based multiple sequence alignment illustrator for FASTA and CLUSTAL `.
 - Editable colors and checkboxes to toggle individual amino-acid groups
 - Per-sequence visibility checkboxes and reordering by drag-and-drop or arrow buttons
 - Enter a residue number for each sequence; numbering excludes gaps, and the selected residue is highlighted
+- Entering a marker moves the preview to its block when the full alignment or another block is shown
 - Separate hand (pan), range-selection, and zoom modes
 - Editable font family, font size, sequence label width, and residues per block
 - Position ruler, consensus row, and resizable preview
