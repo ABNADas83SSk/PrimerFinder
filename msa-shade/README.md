@@ -4,10 +4,12 @@ A browser based multiple sequence alignment illustrator for FASTA and CLUSTAL `.
 
 ## Features
 
-- FASTA and CLUSTAL alignment input
+- FASTA and CLUSTAL alignment input; wrapped FASTA sequence lines are concatenated automatically
 - Identity threshold shading, amino acid groups, DNA base colors, or no background
-- Editable colors, font family, font size, sequence label width, and residues per block
-- Ruler, consensus row, range selection, zoom, and resizable preview viewport
+- Editable colors and per-group checkboxes for amino acid coloring
+- Separate hand (pan), range-selection, and zoom modes
+- Editable font family, font size, sequence label width, and residues per block
+- Ruler, consensus row, and resizable preview viewport
 - PNG and SVG downloads; PDF via Print / Save as PDF
 - All parsing and rendering runs locally in the browser; sequence data is not uploaded
 
